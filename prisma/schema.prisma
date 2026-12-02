@@ -53,6 +53,7 @@ model User {
   consultants Consultant[]  // 1-a-N con Consultant
   guest       Guest?        // 1-a-1 con Guest
   passwordResetTokens PasswordResetToken[]
+  storeOfficePasswordLink StoreOfficePasswordLink?
   purchaseEvents      PurchaseEvent[]
 
   @@map("users")
@@ -284,4 +285,27 @@ model ConsultantGroupDataMember {
   groupData ConsultantGroupData @relation(fields: [groupDataId], references: [id], onDelete: Cascade)
 
   @@map("consultant_group_data_members")
+}
+
+model StoreOfficeEvent {
+  deliveryId  String    @id @map("delivery_id")
+  event       String
+  status      String
+  action      String?
+  payload     Json
+  userId      Int?      @map("user_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  processedAt DateTime? @map("processed_at")
+
+  @@index([event, createdAt])
+  @@map("store_office_events")
+}
+
+model StoreOfficePasswordLink {
+  userId    Int      @id @map("user_id")
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("store_office_password_links")
 }

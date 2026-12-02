@@ -2,6 +2,7 @@
 import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
+import { STORE_OFFICE_WEBHOOK_PATH } from './controllers/storeOfficeWebhookController';
 import { prisma } from './lib/prisma';
 import { initializeRoutes } from './routes/routes';
 
@@ -23,6 +24,23 @@ app.use(
     },
   })
 );
+const storePaths = ['purchase', 'resend-access', 'account-lookup'].map(
+  (endpoint) => `${STORE_OFFICE_WEBHOOK_PATH}/${endpoint}`
+);
+const handleStoreParserError: express.ErrorRequestHandler = (error, req, res, next) => {
+  const endpoint = req.path.replace(/\/$/, '');
+  if (!storePaths.includes(endpoint) || ![400, 413].includes(error.status)) {
+    next(error);
+    return;
+  }
+  const result = error.status === 400
+    ? { ok: false, error: 'invalid_payload', message: 'JSON inválido.' }
+    : { ok: false, error: 'payload_too_large', message: 'El cuerpo supera el límite.' };
+  console.info('[store-webhook]', { endpoint, kind: req.headers['x-nume-kind'], status: error.status, result });
+  res.status(error.status).json(result);
+};
+app.use(handleStoreParserError);
+
 app.use(cors());
 
 app.get('/', (req, res) =>
