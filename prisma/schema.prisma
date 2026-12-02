@@ -25,6 +25,8 @@ model User {
   passwordHash String? @map("password_hash")
   role       String   @default("user") // user | admin
   mustChangePassword Boolean @default(false) @map("must_change_password")
+  // Los JWT emitidos antes de esta fecha dejan de ser validos
+  passwordChangedAt DateTime? @map("password_changed_at")
   lastLoginAt DateTime? @map("last_login_at")
   firstName  String?  @map("first_name")
   lastName   String?  @map("last_name")

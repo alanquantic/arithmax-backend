@@ -151,3 +151,10 @@ export function generateTempPassword(length = 12): string {
   }
   return out;
 }
+
+// Marca de tiempo para users.passwordChangedAt. Se trunca al segundo porque el
+// `iat` del JWT no tiene milisegundos: asi un token emitido justo despues del
+// cambio no queda invalidado por error
+export function passwordChangeStamp(): Date {
+  return new Date(Math.floor(Date.now() / 1000) * 1000);
+}
