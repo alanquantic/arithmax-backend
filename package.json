@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "npm run build && node --test test/*.test.cjs",
     "postinstall": "prisma generate",
     "dev": "ts-node src/main.ts",
     "migrate:wp": "ts-node src/scripts/migrate-wordpress.ts",
@@ -33,6 +33,8 @@
     "prisma": "^6.17.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.5.8",
+    "@electric-sql/pglite-socket": "0.2.11",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.3",
     "@types/http-errors": "^2.0.5",
