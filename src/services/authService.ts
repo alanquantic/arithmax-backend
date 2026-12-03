@@ -206,12 +206,18 @@ export class AuthService {
     return { message: 'Contraseña actualizada' };
   }
 
-  async changePassword(userId: number, currentPassword: string, newPassword: string) {
+  // La sesion iniciada basta para cambiar la contraseña: currentPassword es
+  // opcional y solo se verifica si el cliente la envia
+  async changePassword(
+    userId: number,
+    currentPassword: string | undefined,
+    newPassword: string
+  ) {
     if (!userId) {
       throw new ValidationError('User ID is required');
     }
-    if (!currentPassword || typeof currentPassword !== 'string') {
-      throw new ValidationError('La contraseña actual es requerida');
+    if (currentPassword !== undefined && typeof currentPassword !== 'string') {
+      throw new ValidationError('La contraseña actual no es valida');
     }
     this.validatePasswordPolicy(newPassword);
 
@@ -219,13 +225,17 @@ export class AuthService {
       where: { id: userId },
       select: { email: true, passwordHash: true },
     });
-    if (!user?.passwordHash) {
+    if (!user) {
       throw new UnauthorizedError('Credenciales invalidas');
     }
 
-    const check = await verifyPassword(currentPassword, user.passwordHash);
-    if (!check.valid) {
-      throw new UnauthorizedError('La contraseña actual es incorrecta');
+    if (currentPassword) {
+      const check = user.passwordHash
+        ? await verifyPassword(currentPassword, user.passwordHash)
+        : { valid: false };
+      if (!check.valid) {
+        throw new UnauthorizedError('La contraseña actual es incorrecta');
+      }
     }
 
     const passwordHash = await hashPassword(newPassword);
