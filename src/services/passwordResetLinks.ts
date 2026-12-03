@@ -1,7 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
-import { hashPassword, sha256Hex } from '../utils/passwords';
+import {
+  hashPassword,
+  passwordChangeStamp,
+  sha256Hex,
+} from '../utils/passwords';
 
 const ttlMs = 72 * 60 * 60 * 1000;
 const tokenPattern = /^[a-f0-9]{64}$/;
@@ -46,7 +50,11 @@ export async function consumeOfficePasswordLink(
     if (consumed.count !== 1) return false;
     await tx.user.update({
       where: { id: link.userId },
-      data: { passwordHash, mustChangePassword: false },
+      data: {
+        passwordHash,
+        mustChangePassword: false,
+        passwordChangedAt: passwordChangeStamp(),
+      },
     });
     return true;
   });

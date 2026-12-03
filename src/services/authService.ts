@@ -8,7 +8,12 @@ import {
   UnauthorizedError,
   ValidationError,
 } from '../utils/customErrors';
-import { hashPassword, sha256Hex, verifyPassword } from '../utils/passwords';
+import {
+  hashPassword,
+  passwordChangeStamp,
+  sha256Hex,
+  verifyPassword,
+} from '../utils/passwords';
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hora
 const MIN_PASSWORD_LENGTH = 8;
@@ -182,12 +187,18 @@ export class AuthService {
 
     const passwordHash = await hashPassword(newPassword);
     await prisma.$transaction([
+      // passwordChangedAt cierra las sesiones abiertas en cualquier dispositivo
       prisma.user.update({
         where: { id: resetToken.userId },
-        data: { passwordHash, mustChangePassword: false },
+        data: {
+          passwordHash,
+          mustChangePassword: false,
+          passwordChangedAt: passwordChangeStamp(),
+        },
       }),
-      prisma.passwordResetToken.update({
-        where: { id: resetToken.id },
+      // Anula este enlace y cualquier otro pendiente del mismo usuario
+      prisma.passwordResetToken.updateMany({
+        where: { userId: resetToken.userId, usedAt: null },
         data: { usedAt: new Date() },
       }),
     ]);
@@ -206,7 +217,7 @@ export class AuthService {
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { passwordHash: true },
+      select: { email: true, passwordHash: true },
     });
     if (!user?.passwordHash) {
       throw new UnauthorizedError('Credenciales invalidas');
@@ -217,15 +228,28 @@ export class AuthService {
       throw new UnauthorizedError('La contraseña actual es incorrecta');
     }
 
-    await prisma.user.update({
-      where: { id: userId },
-      data: {
-        passwordHash: await hashPassword(newPassword),
-        mustChangePassword: false,
-      },
-    });
+    const passwordHash = await hashPassword(newPassword);
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: userId },
+        data: {
+          passwordHash,
+          mustChangePassword: false,
+          passwordChangedAt: passwordChangeStamp(),
+        },
+      }),
+      prisma.passwordResetToken.updateMany({
+        where: { userId, usedAt: null },
+        data: { usedAt: new Date() },
+      }),
+    ]);
 
-    return { message: 'Contraseña actualizada' };
+    // El cambio invalida todos los JWT anteriores, incluido el de esta sesion:
+    // se devuelve uno nuevo para que el dispositivo actual siga conectado
+    return {
+      message: 'Contraseña actualizada',
+      token: this.generateToken(userId, user.email),
+    };
   }
 
   private validatePasswordPolicy(password: unknown): void {

@@ -1,7 +1,11 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { userPublicSelect } from '../models/userModel';
-import { generateTempPassword, hashPassword } from '../utils/passwords';
+import {
+  generateTempPassword,
+  hashPassword,
+  passwordChangeStamp,
+} from '../utils/passwords';
 import { MailService } from './mailService';
 import { parseDateOnlyInput } from '../utils/date';
 import {
@@ -168,7 +172,10 @@ export class AdminUserService {
           ? { mustChangePassword: data.mustChangePassword }
           : {}),
         ...(data.newPassword
-          ? { passwordHash: await hashPassword(data.newPassword) }
+          ? {
+              passwordHash: await hashPassword(data.newPassword),
+              passwordChangedAt: passwordChangeStamp(),
+            }
           : {}),
         ...(data.license
           ? {
@@ -221,6 +228,7 @@ export class AdminUserService {
       data: {
         passwordHash: await hashPassword(tempPassword),
         mustChangePassword: true,
+        passwordChangedAt: passwordChangeStamp(),
       },
     });
 
